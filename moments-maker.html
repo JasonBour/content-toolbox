@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>朋友圈案例图制作工具</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  background: #f5f7fa;
+  color: #333;
+  line-height: 1.6;
+}
+.container { max-width: 1280px; margin: 0 auto; padding: 20px; }
+header {
+  text-align: center; margin-bottom: 24px;
+}
+header h1 {
+  font-size: 26px; font-weight: 700; color: #1a1a2e;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+header h1 span { font-size: 28px; }
+header p { color: #888; font-size: 14px; margin-top: 4px; }
+
+/* ========== Layout ========== */
+.main-grid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 24px;
+}
+@media (max-width: 960px) {
+  .main-grid { grid-template-columns: 1fr; }
+}
+
+/* ========== Panels ========== */
+.panel {
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+}
+.panel h3 {
+  font-size: 15px; font-weight: 600; color: #1a1a2e;
+  margin-bottom: 14px; display: flex; align-items: center; gap: 6px;
+}
+.panel h3 .icon { font-size: 18px; }
+
+/* ========== Upload ========== */
+.upload-zone {
+  border: 2px dashed #d1d5db;
+  border-radius: 12px;
+  padding: 36px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fafbfc;
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+.upload-zone .up-icon { font-size: 40px; margin-bottom: 8px; }
+.upload-zone p { font-size: 14px; color: #666; }
+.upload-zone .hint { font-size: 12px; color: #aaa; margin-top: 4px; }
+#fileInput { display: none; }
+
+/* ========== Templates ========== */
+.templates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.tm-btn {
+  border: 2px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 12px 6px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fff;
+}
+.tm-btn:hover { border-color: #a5b4fc; }
+.tm-btn.active {
+  border-color: #6366f1;
+  background: #eef2ff;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+}
+.tm-btn .tm-thumb {
+  width: 100%; height: 60px;
+  border-radius: 6px;
+  margin-bottom: 6px;
+  background-size: cover;
+  background-position: center;
+}
+.tm-btn span { font-size: 12px; color: #555; font-weight: 500; }
+
+/* ========== Controls ========== */
+.form-row { margin-bottom: 14px; }
+.form-row label {
+  display: block; font-size: 12px; color: #666;
+  margin-bottom: 6px; font-weight: 500;
+}
+input[type="text"], input[type="range"], select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s;
+}
+input[type="text"]:focus, select:focus { border-color: #6366f1; }
+input[type="range"] { padding: 4px 0; accent-color: #6366f1; }
+.range-val {
+  display: inline-block;
+  min-width: 36px; text-align: right;
+  font-size: 12px; color: #6366f1; font-weight: 600;
+}
+.chips {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.chip {
+  padding: 5px 12px; border-radius: 20px;
+  font-size: 12px; border: 1px solid #e5e7eb;
+  background: #fff; cursor: pointer; transition: all 0.15s;
+  user-select: none;
+}
+.chip:hover { border-color: #c7d2fe; background: #f5f7ff; }
+.chip.active {
+  background: #6366f1; color: #fff; border-color: #6366f1;
+}
+.row2 {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+}
+
+/* ========== Preview ========== */
+.preview-wrap {
+  display: flex; flex-direction: column; align-items: center;
+  min-height: 500px; justify-content: center;
+}
+#canvasPreview {
+  max-width: 100%;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+  display: none;
+}
+.empty-state {
+  text-align: center; color: #bbb;
+}
+.empty-state .big-icon { font-size: 64px; margin-bottom: 12px; }
+.empty-state p { font-size: 14px; }
+
+/* ========== Actions ========== */
+.actions {
+  margin-top: 20px;
+  display: flex; gap: 10px; justify-content: center;
+}
+.btn {
+  padding: 10px 28px; border-radius: 10px;
+  font-size: 14px; font-weight: 600; cursor: pointer;
+  border: none; transition: all 0.2s;
+  font-family: inherit;
+}
+.btn-primary {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(99,102,241,0.35);
+}
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(99,102,241,0.45);
+}
+.btn-secondary {
+  background: #f3f4f6; color: #555;
+}
+.btn-secondary:hover { background: #e5e7eb; }
+
+/* ========== Scrollbar ========== */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1><span>✨</span> 朋友圈案例图制作工具</h1>
+    <p>上传截图 → 选模板 → 加水印 → 一键下载高清原图</p>
+  </header>
+
+  <div class="main-grid">
+    <!-- ===== Left: Controls ===== -->
+    <div class="left-col">
+      <!-- Upload -->
+      <div class="panel" style="margin-bottom:16px;">
+        <h3><span class="icon">📤</span> 上传截图</h3>
+        <div class="upload-zone" id="uploadZone">
+          <div class="up-icon">🖼️</div>
+          <p>点击或拖拽图片到此处</p>
+          <p class="hint">支持 PNG、JPG、JPEG、WEBP</p>
+        </div>
+        <input type="file" id="fileInput" accept="image/*">
+      </div>
+
+      <!-- Templates -->
+      <div class="panel" style="margin-bottom:16px;">
+        <h3><span class="icon">🎨</span> 选择模板</h3>
+        <div class="templates" id="templates">
+          <div class="tm-btn active" data-t="none">
+            <div class="tm-thumb" style="background:linear-gradient(135deg,#f3f4f6,#e5e7eb);"></div>
+            <span>无边框</span>
+          </div>
+          <div class="tm-btn" data-t="red">
+            <div class="tm-thumb" style="background:linear-gradient(135deg,#fef2f2,#fecaca);border:2px solid #ef4444;"></div>
+            <span>成交案例红框</span>
+          </div>
+          <div class="tm-btn" data-t="gold">
+            <div class="tm-thumb" style="background:linear-gradient(135deg,#fffbeb,#fde68a);border:2px solid #f59e0b;"></div>
+            <span>金色品质框</span>
+          </div>
+          <div class="tm-btn" data-t="dark">
+            <div class="tm-thumb" style="background:linear-gradient(135deg,#1f2937,#374151);border:2px solid #4b5563;"></div>
+            <span>深色商务框</span>
+          </div>
+          <div class="tm-btn" data-t="card">
+            <div class="tm-thumb" style="background:#fff;border:2px solid #e5e7eb;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.08);"></div>
+            <span>圆角卡片</span>
+          </div>
+          <div class="tm-btn" data-t="phone">
+            <div class="tm-thumb" style="background:#111;border:3px solid #333;border-radius:10px;"></div>
+            <span>手机外框</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Badge / Sticker -->
+      <div class="panel" style="margin-bottom:16px;">
+        <h3><span class="icon">🏷️</span> 标签贴纸</h3>
+        <div class="form-row">
+          <label>
+            <input type="checkbox" id="badgeOn" checked style="margin-right:6px;vertical-align:middle;">
+            显示标签
+          </label>
+        </div>
+        <div class="form-row">
+          <label>选择标签</label>
+          <div class="chips" id="badgeChips">
+            <div class="chip active" data-v="成交案例">成交案例</div>
+            <div class="chip" data-v="真实截图">真实截图</div>
+            <div class="chip" data-v="学员好评">学员好评</div>
+            <div class="chip" data-v="出单记录">出单记录</div>
+            <div class="chip" data-v="收益展示">收益展示</div>
+            <div class="chip" data-v="客户反馈">客户反馈</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <label>自定义文字</label>
+          <input type="text" id="badgeCustom" placeholder="留空则使用上方选择的标签">
+        </div>
+        <div class="row2">
+          <div class="form-row">
+            <label>位置</label>
+            <select id="badgePos">
+              <option value="tl">左上角</option>
+              <option value="tr" selected>右上角</option>
+              <option value="bl">左下角</option>
+              <option value="br">右下角</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>颜色风格</label>
+            <select id="badgeStyle">
+              <option value="red" selected>红色</option>
+              <option value="gold">金色</option>
+              <option value="green">绿色</option>
+              <option value="blue">蓝色</option>
+              <option value="dark">深色</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Watermark -->
+      <div class="panel">
+        <h3><span class="icon">🔒</span> 水印保护</h3>
+        <div class="form-row">
+          <label>水印样式</label>
+          <select id="wmType">
+            <option value="diag" selected>对角线平铺</option>
+            <option value="corner">右下角署名</option>
+            <option value="banner">顶部横幅</option>
+            <option value="bottom">底部信息条</option>
+            <option value="none">不使用</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>水印文字</label>
+          <input type="text" id="wmText" value="@我的专属案例" placeholder="输入水印文字">
+        </div>
+        <div class="row2">
+          <div class="form-row">
+            <label>透明度 <span class="range-val" id="wmOpVal">30%</span></label>
+            <input type="range" id="wmOp" min="5" max="80" value="30">
+          </div>
+          <div class="form-row">
+            <label>字号 <span class="range-val" id="wmSizeVal">24</span></label>
+            <input type="range" id="wmSize" min="12" max="64" value="24">
+          </div>
+        </div>
+        <div class="form-row">
+          <label>颜色</label>
+          <select id="wmColor">
+            <option value="#000000" selected>黑色</option>
+            <option value="#ffffff">白色</option>
+            <option value="#ef4444">红色</option>
+            <option value="#6366f1">紫色</option>
+            <option value="#f59e0b">金色</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Right: Preview ===== -->
+    <div class="panel preview-panel" style="display:flex;flex-direction:column;">
+      <h3><span class="icon">👁️</span> 实时预览</h3>
+      <div class="preview-wrap" id="previewWrap">
+        <div class="empty-state" id="emptyState">
+          <div class="big-icon">🖼️</div>
+          <p>请先上传一张截图</p>
+        </div>
+        <canvas id="canvasPreview"></canvas>
+      </div>
+      <div class="actions" id="actions" style="display:none;">
+        <button class="btn btn-secondary" id="btnReset">🗑️ 清空</button>
+        <button class="btn btn-primary" id="btnDownload">⬇️ 下载原图</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ========== State ========== */
+const state = {
+  img: null,
+  template: 'none',
+  badge: {
+    on: true,
+    text: '成交案例',
+    pos: 'tr',
+    style: 'red'
+  },
+  wm: {
+    type: 'diag',
+    text: '@我的专属案例',
+    opacity: 0.30,
+    size: 24,
+    color: '#000000'
+  }
+};
+
+/* ========== DOM refs ========== */
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const canvas = document.getElementById('canvasPreview');
+const ctx = canvas.getContext('2d');
+const emptyState = document.getElementById('emptyState');
+const actions = document.getElementById('actions');
+const previewWrap = document.getElementById('previewWrap');
+
+/* ========== Upload ========== */
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files.length) handleFile(e.target.files[0]); });
+
+function handleFile(file) {
+  if (!file.type.startsWith('image/')) { alert('请上传图片文件'); return; }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      state.img = img;
+      canvas.style.display = 'block';
+      emptyState.style.display = 'none';
+      actions.style.display = 'flex';
+      render();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  state.img = null;
+  canvas.style.display = 'none';
+  emptyState.style.display = 'block';
+  actions.style.display = 'none';
+  fileInput.value = '';
+});
+
+/* ========== Templates ========== */
+document.querySelectorAll('.tm-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tm-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.template = btn.dataset.t;
+    render();
+  });
+});
+
+/* ========== Badge ========== */
+const badgeOn = document.getElementById('badgeOn');
+const badgeChips = document.getElementById('badgeChips');
+const badgeCustom = document.getElementById('badgeCustom');
+const badgePos = document.getElementById('badgePos');
+const badgeStyle = document.getElementById('badgeStyle');
+
+badgeOn.addEventListener('change', () => { state.badge.on = badgeOn.checked; render(); });
+badgePos.addEventListener('change', () => { state.badge.pos = badgePos.value; render(); });
+badgeStyle.addEventListener('change', () => { state.badge.style = badgeStyle.value; render(); });
+
+badgeChips.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    badgeChips.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    state.badge.text = chip.dataset.v;
+    badgeCustom.value = '';
+    render();
+  });
+});
+
+badgeCustom.addEventListener('input', () => {
+  if (badgeCustom.value.trim()) state.badge.text = badgeCustom.value.trim();
+  else {
+    const active = badgeChips.querySelector('.chip.active');
+    state.badge.text = active ? active.dataset.v : '成交案例';
+  }
+  render();
+});
+
+/* ========== Watermark ========== */
+const wmType = document.getElementById('wmType');
+const wmText = document.getElementById('wmText');
+const wmOp = document.getElementById('wmOp');
+const wmSize = document.getElementById('wmSize');
+const wmColor = document.getElementById('wmColor');
+const wmOpVal = document.getElementById('wmOpVal');
+const wmSizeVal = document.getElementById('wmSizeVal');
+
+wmType.addEventListener('change', () => { state.wm.type = wmType.value; render(); });
+wmText.addEventListener('input', () => { state.wm.text = wmText.value; render(); });
+wmColor.addEventListener('change', () => { state.wm.color = wmColor.value; render(); });
+wmOp.addEventListener('input', () => {
+  state.wm.opacity = wmOp.value / 100;
+  wmOpVal.textContent = wmOp.value + '%';
+  render();
+});
+wmSize.addEventListener('input', () => {
+  state.wm.size = parseInt(wmSize.value);
+  wmSizeVal.textContent = wmSize.value;
+  render();
+});
+
+/* ========== Render ========== */
+function render() {
+  if (!state.img) return;
+  const W = state.img.naturalWidth;
+  const H = state.img.naturalHeight;
+  canvas.width = W;
+  canvas.height = H;
+
+  // Background
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  // --- Template frame padding ---
+  let pad = 0, radius = 0, borderW = 0, borderColor = '';
+  let bgColor = '';
+  switch (state.template) {
+    case 'red':
+      pad = Math.round(Math.min(W, H) * 0.025);
+      borderW = Math.max(3, Math.round(Math.min(W, H) * 0.008));
+      borderColor = '#ef4444';
+      bgColor = '#fef2f2';
+      break;
+    case 'gold':
+      pad = Math.round(Math.min(W, H) * 0.025);
+      borderW = Math.max(3, Math.round(Math.min(W, H) * 0.008));
+      borderColor = '#f59e0b';
+      bgColor = '#fffbeb';
+      break;
+    case 'dark':
+      pad = Math.round(Math.min(W, H) * 0.03);
+      borderW = Math.max(4, Math.round(Math.min(W, H) * 0.01));
+      borderColor = '#374151';
+      bgColor = '#1f2937';
+      break;
+    case 'card':
+      pad = Math.round(Math.min(W, H) * 0.03);
+      borderW = 0;
+      radius = Math.round(Math.min(W, H) * 0.02);
+      bgColor = '#ffffff';
+      break;
+    case 'phone':
+      pad = Math.round(Math.min(W, H) * 0.04);
+      borderW = Math.max(4, Math.round(Math.min(W, H) * 0.012));
+      borderColor = '#1f2937';
+      radius = Math.round(Math.min(W, H) * 0.03);
+      bgColor = '#000000';
+      break;
+    default:
+      pad = 0; borderW = 0; radius = 0;
+  }
+
+  // Draw template background
+  if (bgColor) {
+    ctx.fillStyle = bgColor;
+    if (radius) {
+      roundRect(ctx, 0, 0, W, H, radius);
+      ctx.fill();
+    } else {
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // Draw border
+  if (borderW) {
+    ctx.lineWidth = borderW;
+    ctx.strokeStyle = borderColor;
+    const inset = borderW / 2;
+    if (radius) {
+      roundRect(ctx, inset, inset, W - borderW, H - borderW, Math.max(0, radius - inset));
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(inset, inset, W - borderW, H - borderW);
+    }
+    // Gold extra accent lines
+    if (state.template === 'gold') {
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = Math.max(1, borderW * 0.4);
+      const gInset = borderW * 2;
+      ctx.strokeRect(gInset, gInset, W - gInset * 2, H - gInset * 2);
+    }
+  }
+
+  // Draw image
+  const imgX = pad, imgY = pad;
+  const imgW = W - pad * 2, imgH = H - pad * 2;
+  if (state.template === 'phone') {
+    // Phone notch area
+    ctx.save();
+    roundRect(ctx, imgX, imgY, imgW, imgH, Math.max(0, radius - pad));
+    ctx.clip();
+    ctx.drawImage(state.img, imgX, imgY, imgW, imgH);
+    ctx.restore();
+    // Notch
+    const nw = imgW * 0.3, nh = pad * 0.4;
+    const nx = imgX + (imgW - nw) / 2, ny = pad * 0.3;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.roundRect(nx, ny, nw, nh, nh / 2);
+    ctx.fill();
+  } else {
+    ctx.drawImage(state.img, imgX, imgY, imgW, imgH);
+  }
+
+  // --- Watermark (under badge if diag, over if others) ---
+  if (state.wm.type === 'diag') drawDiagWatermark(imgX, imgY, imgW, imgH);
+
+  // --- Badge ---
+  if (state.badge.on) drawBadge(imgX, imgY, imgW, imgH);
+
+  // --- Watermark (corner/banner/bottom over everything) ---
+  if (state.wm.type !== 'diag' && state.wm.type !== 'none') drawOverlayWatermark(imgX, imgY, imgW, imgH);
+
+  // --- Shadow for card ---
+  if (state.template === 'card') {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.08)';
+    ctx.shadowBlur = Math.round(Math.min(W, H) * 0.02);
+    ctx.shadowOffsetY = Math.round(Math.min(W, H) * 0.01);
+    ctx.strokeStyle = 'rgba(0,0,0,0.05)';
+    ctx.lineWidth = 1;
+    roundRect(ctx, pad * 0.5, pad * 0.5, W - pad, H - pad, radius || 8);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/* ========== Badge drawing ========== */
+function drawBadge(ix, iy, iw, ih) {
+  const text = state.badge.text;
+  if (!text) return;
+  const scale = Math.min(iw, ih) / 400;
+  const fontSize = Math.max(14, Math.round(20 * scale));
+  ctx.font = `bold ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+  const padX = Math.round(14 * scale), padY = Math.round(8 * scale);
+  const metrics = ctx.measureText(text);
+  const tw = metrics.width, th = fontSize;
+  const bw = tw + padX * 2, bh = th + padY * 2;
+
+  let bx, by;
+  const margin = Math.round(12 * scale);
+  switch (state.badge.pos) {
+    case 'tl': bx = ix + margin; by = iy + margin; break;
+    case 'tr': bx = ix + iw - bw - margin; by = iy + margin; break;
+    case 'bl': bx = ix + margin; by = iy + ih - bh - margin; break;
+    case 'br': bx = ix + iw - bw - margin; by = iy + ih - bh - margin; break;
+    default: bx = ix + iw - bw - margin; by = iy + margin;
+  }
+
+  // Colors
+  let bg, fg;
+  switch (state.badge.style) {
+    case 'red':   bg = '#ef4444'; fg = '#fff'; break;
+    case 'gold':  bg = '#f59e0b'; fg = '#fff'; break;
+    case 'green': bg = '#10b981'; fg = '#fff'; break;
+    case 'blue':  bg = '#3b82f6'; fg = '#fff'; break;
+    case 'dark':  bg = '#1f2937'; fg = '#f3f4f6'; break;
+    default:      bg = '#ef4444'; fg = '#fff';
+  }
+
+  const br = Math.round(6 * scale);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.2)';
+  ctx.shadowBlur = Math.round(6 * scale);
+  ctx.shadowOffsetY = Math.round(2 * scale);
+  ctx.fillStyle = bg;
+  roundRect(ctx, bx, by, bw, bh, br);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = fg;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx + padX, by + bh / 2 + 1);
+}
+
+/* ========== Diagonal watermark ========== */
+function drawDiagWatermark(ix, iy, iw, ih) {
+  if (!state.wm.text) return;
+  const text = state.wm.text;
+  const scale = Math.min(iw, ih) / 500;
+  const fontSize = Math.max(12, Math.round(state.wm.size * scale));
+  ctx.font = `bold ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+  ctx.fillStyle = state.wm.color;
+  ctx.globalAlpha = state.wm.opacity;
+
+  // Measure actual text width to prevent overlap
+  const textWidth = ctx.measureText(text).width;
+  // Column spacing: text width + gap (gap = 2x font size)
+  const colSpacing = textWidth + fontSize * 2;
+  // Row spacing: 3x font size so rotated lines don't collide
+  const rowSpacing = fontSize * 3;
+  const diag = Math.sqrt(iw * iw + ih * ih);
+  const cols = Math.ceil(diag / colSpacing) + 2;
+  const rows = Math.ceil(diag / rowSpacing) + 2;
+
+  ctx.save();
+  ctx.translate(ix + iw / 2, iy + ih / 2);
+  ctx.rotate(-Math.PI / 6);
+  ctx.translate(-diag / 2, -diag / 2);
+
+  for (let r = -2; r < rows; r++) {
+    for (let c = -2; c < cols; c++) {
+      // Stagger every other row for a nicer brick-like pattern
+      const offsetX = (r % 2 === 0) ? 0 : colSpacing / 2;
+      const x = c * colSpacing + offsetX;
+      const y = r * rowSpacing;
+      ctx.fillText(text, x, y);
+    }
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
+/* ========== Overlay watermark ========== */
+function drawOverlayWatermark(ix, iy, iw, ih) {
+  if (!state.wm.text) return;
+  const text = state.wm.text;
+  const scale = Math.min(iw, ih) / 500;
+  const fontSize = Math.max(12, Math.round(state.wm.size * scale));
+  ctx.font = `bold ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+  ctx.fillStyle = state.wm.color;
+  ctx.globalAlpha = state.wm.opacity;
+  const margin = Math.round(16 * scale);
+
+  switch (state.wm.type) {
+    case 'corner': {
+      const tw = ctx.measureText(text).width;
+      ctx.fillText(text, ix + iw - tw - margin, iy + ih - margin);
+      break;
+    }
+    case 'banner': {
+      const bh = fontSize + margin * 2;
+      ctx.save();
+      ctx.fillStyle = state.wm.color;
+      ctx.globalAlpha = state.wm.opacity * 0.25;
+      ctx.fillRect(ix, iy, iw, bh);
+      ctx.globalAlpha = state.wm.opacity;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, ix + iw / 2, iy + bh / 2);
+      ctx.restore();
+      break;
+    }
+    case 'bottom': {
+      const bh = fontSize + margin * 2;
+      ctx.save();
+      ctx.fillStyle = state.wm.color;
+      ctx.globalAlpha = state.wm.opacity * 0.2;
+      ctx.fillRect(ix, iy + ih - bh, iw, bh);
+      ctx.globalAlpha = state.wm.opacity;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, ix + iw / 2, iy + ih - bh / 2);
+      ctx.restore();
+      break;
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ========== Helper ========== */
+function roundRect(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.arcTo(x + w, y, x + w, y + rr, rr);
+  ctx.lineTo(x + w, y + h - rr);
+  ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+  ctx.lineTo(x + rr, y + h);
+  ctx.arcTo(x, y + h, x, y + h - rr, rr);
+  ctx.lineTo(x, y + rr);
+  ctx.arcTo(x, y, x + rr, y, rr);
+  ctx.closePath();
+}
+
+/* ========== Download ========== */
+document.getElementById('btnDownload').addEventListener('click', () => {
+  if (!state.img) return;
+  const link = document.createElement('a');
+  link.download = '朋友圈案例_' + Date.now() + '.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+});
+
+/* ========== Resize canvas CSS ========== */
+function fitCanvas() {
+  if (!state.img) return;
+  const maxW = previewWrap.clientWidth - 40;
+  const maxH = window.innerHeight * 0.65;
+  const ratio = state.img.naturalWidth / state.img.naturalHeight;
+  let w = maxW, h = w / ratio;
+  if (h > maxH) { h = maxH; w = h * ratio; }
+  canvas.style.width = Math.round(w) + 'px';
+  canvas.style.height = Math.round(h) + 'px';
+}
+window.addEventListener('resize', fitCanvas);
+const origRender = render;
+render = function() { origRender(); fitCanvas(); };
+</script>
+</body>
+</html>

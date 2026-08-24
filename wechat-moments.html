@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>微信朋友圈模拟器</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:'Microsoft YaHei','PingFang SC',-apple-system,'Segoe UI',sans-serif;
+    background:#1f2227;min-height:100vh;color:#333;
+    display:flex;flex-direction:column;align-items:center;
+    padding:86px 16px 60px;
+  }
+  button{font-family:inherit;cursor:pointer}
+  input,textarea{font-family:inherit;outline:none}
+
+  /* ---------- 工具栏 ---------- */
+  .toolbar{
+    position:fixed;top:14px;left:50%;transform:translateX(-50%);
+    display:flex;gap:6px;background:rgba(30,33,38,.92);
+    padding:8px 10px;border-radius:14px;z-index:60;
+    box-shadow:0 6px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px);
+    flex-wrap:wrap;justify-content:center;max-width:96vw;
+  }
+  .toolbar button{
+    border:none;background:rgba(255,255,255,.12);color:#fff;
+    font-size:13px;padding:7px 12px;border-radius:9px;
+    transition:background .15s;white-space:nowrap;
+  }
+  .toolbar button:hover{background:rgba(255,255,255,.24)}
+  .toolbar button:disabled{opacity:.5;cursor:not-allowed}
+
+  /* ---------- 窗口 ---------- */
+  .wx-win{
+    width:880px;max-width:96vw;background:#fff;
+    border-radius:10px;overflow:hidden;
+    box-shadow:0 24px 70px rgba(0,0,0,.55);
+  }
+
+  /* ---------- 标题栏 ---------- */
+  .wx-titlebar{
+    height:52px;background:#fff;display:flex;align-items:center;
+    padding:0 18px;border-bottom:1px solid #ececec;gap:14px;
+  }
+  .tb-left{display:flex;gap:12px;align-items:center;color:#888}
+  .tb-icon{width:22px;height:22px;cursor:pointer;opacity:.75}
+  .tb-icon:hover{opacity:1}
+  .tb-title{font-size:15px;font-weight:600;color:#111;flex:1}
+  .tb-right{display:flex;gap:10px;align-items:center;color:#888}
+  .tb-btn{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;cursor:pointer;font-size:18px}
+  .tb-btn:hover{background:#f2f2f2;color:#333}
+
+  /* ---------- 封面 ---------- */
+  .wx-cover{
+    height:260px;position:relative;background:#2a2d33;overflow:hidden;
+  }
+  .cover-ph{
+    width:100%;height:100%;
+    background:linear-gradient(135deg,#1e3c72 0%,#2a5298 50%,#6e48aa 100%);
+  }
+  .wx-cover img{width:100%;height:100%;object-fit:cover;display:block}
+  .cover-user{
+    position:absolute;right:36px;bottom:22px;display:flex;align-items:flex-end;gap:12px;
+  }
+  .cover-avatar{
+    width:68px;height:68px;border-radius:8px;overflow:hidden;
+    border:2px solid rgba(255,255,255,.55);background:#eee;flex-shrink:0;
+  }
+  .cover-avatar img{width:100%;height:100%;object-fit:cover}
+  .cover-name{
+    font-size:18px;font-weight:600;color:#fff;
+    text-shadow:0 1px 4px rgba(0,0,0,.45);margin-bottom:4px;
+  }
+  .avatar-ph{
+    width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-weight:700;font-size:26px;
+    background:linear-gradient(135deg,#07c160,#05a350);
+  }
+
+  /* ---------- 内容区 ---------- */
+  .wx-feed{
+    min-height:300px;background:#fff;padding:0 40px 40px;
+  }
+
+  /* ---------- 单条朋友圈 ---------- */
+  .post{
+    display:flex;gap:16px;padding:22px 0;border-bottom:1px solid #f0f0f0;
+    position:relative;
+  }
+  .post:last-child{border-bottom:none}
+  .post-avatar{
+    width:48px;height:48px;border-radius:6px;overflow:hidden;flex-shrink:0;background:#eee;
+  }
+  .post-avatar img{width:100%;height:100%;object-fit:cover}
+  .post-avatar .avatar-ph{font-size:20px;border-radius:6px}
+  .post-main{flex:1;min-width:0;padding-right:32px}
+  .post-name{
+    color:#576b95;font-size:15px;font-weight:600;line-height:1.4;
+    margin-bottom:6px;cursor:pointer;
+  }
+  .post-text{
+    font-size:15px;color:#111;line-height:1.75;
+    white-space:pre-wrap;word-break:break-word;margin-bottom:10px;
+    max-width:580px;
+  }
+  .post-imgs{
+    display:grid;gap:6px;max-width:520px;margin-bottom:10px;
+  }
+  .post-imgs.g1{grid-template-columns:1fr}
+  .post-imgs.g2{grid-template-columns:repeat(2,1fr)}
+  .post-imgs.g3{grid-template-columns:repeat(3,1fr)}
+  .post-imgs img{
+    width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;cursor:zoom-in;
+    background:#f2f2f2;
+  }
+  .post-imgs.g1 img{aspect-ratio:auto;max-height:420px}
+  .post-loc{
+    font-size:14px;color:#576b95;margin-bottom:6px;cursor:pointer;display:inline-block;
+  }
+  .post-meta{
+    display:flex;align-items:center;justify-content:space-between;
+    font-size:13px;color:#b2b2b2;
+  }
+  .post-actions{
+    position:absolute;right:0;top:22px;display:none;gap:8px;
+    font-size:12px;color:#999;
+  }
+  .post:hover .post-actions{display:flex}
+  .post-actions span{cursor:pointer}
+  .post-actions span:hover{color:#576b95}
+  .post-actions .del:hover{color:#e64340}
+  .more-btn{
+    width:30px;height:18px;border-radius:4px;background:#f7f7f7;
+    display:flex;align-items:center;justify-content:center;gap:2px;cursor:pointer;
+  }
+  .more-btn i{width:3px;height:3px;border-radius:50%;background:#7f7f7f}
+
+  /* ---------- 弹窗 ---------- */
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(0,0,0,.55);
+    display:none;align-items:center;justify-content:center;z-index:100;
+  }
+  .modal-mask.show{display:flex}
+  .modal{
+    background:#fff;border-radius:12px;width:520px;max-width:92vw;
+    max-height:86vh;overflow:auto;padding:20px;
+    box-shadow:0 20px 60px rgba(0,0,0,.4);
+  }
+  .modal-head{
+    display:flex;justify-content:space-between;align-items:center;
+    font-size:16px;font-weight:700;margin-bottom:18px;
+  }
+  .modal-close{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;cursor:pointer;color:#999;font-size:20px}
+  .modal-close:hover{background:#f2f2f2;color:#333}
+  .form-row{display:flex;gap:12px;margin-bottom:14px;align-items:flex-start}
+  .form-label{width:66px;font-size:13px;color:#666;padding-top:7px;flex-shrink:0}
+  .form-body{flex:1;min-width:0}
+  .form-body input[type="text"],.form-body textarea{
+    width:100%;border:1px solid #e0e0e0;border-radius:8px;padding:8px 10px;font-size:14px;
+  }
+  .form-body input[type="text"]:focus,.form-body textarea:focus{border-color:#07c160}
+  .form-body textarea{resize:vertical;min-height:80px;line-height:1.6}
+  .btn-ghost{
+    border:1px dashed #ccc;background:#fafafa;color:#555;font-size:13px;
+    padding:6px 12px;border-radius:6px;cursor:pointer;
+  }
+  .btn-ghost:hover{border-color:#07c160;color:#07c160}
+  .preview-row{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+  .preview-img{max-width:120px;max-height:80px;border-radius:6px;object-fit:cover;border:1px solid #eee}
+  .preview-avatar{width:48px;height:48px;border-radius:6px;overflow:hidden}
+  .imgs-preview{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .img-chip{width:60px;height:60px;border-radius:6px;overflow:hidden;position:relative;border:1px solid #eee}
+  .img-chip img{width:100%;height:100%;object-fit:cover}
+  .img-chip .rm{position:absolute;top:2px;right:2px;width:16px;height:16px;background:rgba(0,0,0,.6);color:#fff;border-radius:50%;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .modal-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+  .btn{
+    border:none;background:#07c160;color:#fff;font-size:14px;padding:8px 18px;border-radius:6px;
+  }
+  .btn:hover{background:#06ad56}
+  .btn-plain{
+    border:none;background:#f2f2f2;color:#555;font-size:14px;padding:8px 16px;border-radius:6px;
+  }
+  .btn-plain:hover{background:#e6e6e6}
+
+  /* ---------- 截图模式 ---------- */
+  body.shot{background:#e8e8e8}
+  body.shot .toolbar{display:none}
+  body.shot .wx-win{box-shadow:none;border-radius:0}
+  body.shot .post-actions{display:none}
+  .shot-hint{
+    position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    background:rgba(0,0,0,.7);color:#fff;font-size:13px;padding:8px 16px;border-radius:20px;
+    display:none;z-index:50;
+  }
+  body.shot .shot-hint{display:block}
+
+  /* ---------- 图片预览 ---------- */
+  .lightbox{
+    position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;
+    align-items:center;justify-content:center;z-index:110;
+  }
+  .lightbox.show{display:flex}
+  .lightbox img{max-width:92vw;max-height:92vh;border-radius:6px}
+  .lb-close{position:absolute;top:20px;right:24px;color:#fff;font-size:32px;cursor:pointer}
+</style>
+</head>
+<body>
+
+<!-- 工具栏 -->
+<div class="toolbar" id="toolbar">
+  <button onclick="openProfile()">✏️ 编辑资料</button>
+  <button onclick="openPost()">➕ 发朋友圈</button>
+  <button id="shotBtn" onclick="toggleShot()">📷 截图模式</button>
+  <button id="downloadBtn" onclick="downloadShot()">⬇️ 下载截图</button>
+  <button onclick="resetData()">🔄 恢复示例</button>
+</div>
+
+<!-- 朋友圈窗口 -->
+<div class="wx-win" id="win">
+  <div class="wx-titlebar">
+    <div class="tb-left">
+      <svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M3 10h18M10 3v18"/></svg>
+      <svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+    </div>
+    <div class="tb-title">朋友圈</div>
+    <div class="tb-right">
+      <div class="tb-btn">−</div>
+      <div class="tb-btn">×</div>
+    </div>
+  </div>
+
+  <div class="wx-cover" id="coverBox"></div>
+
+  <div class="wx-feed" id="feed"></div>
+</div>
+
+<!-- 截图提示 -->
+<div class="shot-hint" id="shotHint">按 Esc 退出截图模式</div>
+
+<!-- 编辑资料弹窗 -->
+<div class="modal-mask" id="profileModal">
+  <div class="modal">
+    <div class="modal-head"><span>编辑资料</span><span class="modal-close" data-close="profileModal">×</span></div>
+    <div class="form-row">
+      <div class="form-label">昵称</div>
+      <div class="form-body"><input type="text" id="pfName" maxlength="20" placeholder="你的名字"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-label">头像</div>
+      <div class="form-body">
+        <div class="preview-row"><div class="preview-avatar" id="pfAvatarPrev"></div></div>
+        <div class="preview-row">
+          <button type="button" class="btn-ghost" onclick="triggerFile('pfAvatarFile')">上传头像</button>
+          <button type="button" class="btn-ghost" onclick="setPfAvatar('')">恢复默认</button>
+        </div>
+        <input type="file" id="pfAvatarFile" accept="image/*" hidden>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-label">封面</div>
+      <div class="form-body">
+        <div class="preview-row"><img id="pfCoverPrev" class="preview-img" style="display:none"></div>
+        <div class="preview-row">
+          <button type="button" class="btn-ghost" onclick="triggerFile('pfCoverFile')">上传封面</button>
+          <button type="button" class="btn-ghost" onclick="setPfCover('')">恢复默认</button>
+        </div>
+        <input type="file" id="pfCoverFile" accept="image/*" hidden>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="saveProfile()">保存</button>
+      <button class="btn-plain" data-close="profileModal">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 发朋友圈弹窗 -->
+<div class="modal-mask" id="postModal">
+  <div class="modal">
+    <div class="modal-head"><span id="postTitle">发朋友圈</span><span class="modal-close" data-close="postModal">×</span></div>
+    <div class="form-row">
+      <div class="form-label">昵称</div>
+      <div class="form-body"><input type="text" id="pName" maxlength="20" placeholder="留空使用资料昵称"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-label">头像</div>
+      <div class="form-body">
+        <div class="preview-row"><div class="preview-avatar" id="pAvatarPrev"></div></div>
+        <div class="preview-row">
+          <button type="button" class="btn-ghost" onclick="triggerFile('pAvatarFile')">上传头像</button>
+          <button type="button" class="btn-ghost" onclick="setPAvatar('')">使用默认</button>
+        </div>
+        <input type="file" id="pAvatarFile" accept="image/*" hidden>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-label">内容</div>
+      <div class="form-body"><textarea id="pText" rows="5" maxlength="2000" placeholder="这一刻的想法…"></textarea></div>
+    </div>
+    <div class="form-row">
+      <div class="form-label">图片</div>
+      <div class="form-body">
+        <div class="imgs-preview" id="pImgsPrev"></div>
+        <button type="button" class="btn-ghost" onclick="triggerFile('pImgFile')">+ 添加图片（最多9张）</button>
+        <input type="file" id="pImgFile" accept="image/*" multiple hidden>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-label">地点</div>
+      <div class="form-body"><input type="text" id="pLoc" maxlength="40" placeholder="例如：深圳市 · BRBR叙利亚餐厅"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-label">时间</div>
+      <div class="form-body"><input type="text" id="pTime" maxlength="20" placeholder="例如：22分钟前 / 昨天 / 8月15日" value="刚刚"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="savePost()">发布</button>
+      <button class="btn-plain" data-close="postModal">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 图片预览 -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <img id="lbImg" onclick="event.stopPropagation()">
+  <div class="lb-close">×</div>
+</div>
+
+<script>
+(function(){
+  const KEY='wxpy_moments_v2';
+  let data=loadData();
+  let editingId=null;
+  let pImages=[];
+  let pAvatar='';
+  let pfAvatar='';
+  let pfCover='';
+
+  // ---------- 默认数据 ----------
+  function loadData(){
+    try{ const raw=localStorage.getItem(KEY); if(raw){ const d=JSON.parse(raw); if(d&&d.posts) return d; } }
+    catch(e){}
+    return defaultData();
+  }
+  function saveData(){
+    try{ localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch(e){ alert('保存失败：图片太大或存储空间不足'); }
+  }
+  function ph(label,bg,fg){
+    const c=document.createElement('canvas'); c.width=c.height=300;
+    const x=c.getContext('2d');
+    x.fillStyle=bg; x.fillRect(0,0,300,300);
+    x.fillStyle=fg; x.font='bold 28px "Microsoft YaHei",sans-serif';
+    x.textAlign='center'; x.textBaseline='middle';
+    x.fillText(label||'',150,150);
+    return c.toDataURL('image/png');
+  }
+  function defaultData(){
+    const imgs=[
+      ph('美食1','#FFF3E0','#E65100'), ph('美食2','#E8F5E9','#2E7D32'), ph('美食3','#E3F2FD','#1565C0'),
+      ph('美食4','#FCE4EC','#C2185B'), ph('美食5','#F1F8E9','#558B2F'), ph('美食6','#FFF8E1','#F57F17'),
+      ph('美食7','#F3E5F5','#7B1FA2'), ph('美食8','#E0F7FA','#00695C'), ph('美食9','#EFEBE9','#4E342E')
+    ];
+    return {
+      profile:{name:'Jason', avatar:'', cover:''},
+      posts:[
+        {
+          id:1, name:'Aatrox', avatar:'',
+          text:'来海上世界叙利亚餐厅 感觉还不错\n环境很有特色，菜量也很大，适合朋友聚餐。',
+          images:[imgs[0],imgs[1],imgs[2],imgs[3],imgs[4],imgs[5],imgs[6],imgs[7],imgs[8]],
+          location:'深圳市 · BRBR叙利亚餐厅(海上世界店)', time:'22分钟前'
+        },
+        {
+          id:2, name:'朋友圈营销号', avatar:'',
+          text:'A股后天迎来“人形机器人第一股”\n它造的机器人跳高2米、跑出12.66m/s。',
+          images:[ph('机器人','#263238','#fff')],
+          location:'公众号 · MetaOrderAI', time:'42分钟前'
+        }
+      ]
+    };
+  }
+
+  // ---------- 工具函数 ----------
+  function $(s){return document.querySelector(s)}
+  function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+  function gridClass(n){ if(n===1) return 'g1'; if(n===2||n===4) return 'g2'; return 'g3'; }
+  function readFile(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); }); }
+
+  // ---------- 头像/封面占位 ----------
+  function avatarHTML(src,name,cls){
+    if(src) return '<img class="'+cls+'" src="'+src+'">';
+    const ch=(name||'微').trim().slice(0,1);
+    const colors=['#07c160','#5b8ff9','#f78c6c','#e86452','#9d5ce8','#16b3a1','#e6a23c'];
+    let h=0; for(const c of (name||'微')) h=(h*31+c.codePointAt(0))>>>0;
+    return '<div class="'+cls+' avatar-ph" style="background:'+colors[h%colors.length]+'">'+esc(ch)+'</div>';
+  }
+  function coverHTML(src){
+    if(src) return '<img src="'+src+'">';
+    return '<div class="cover-ph"></div>';
+  }
+
+  // ---------- 渲染 ----------
+  function render(){
+    const p=data.profile;
+    $('#coverBox').innerHTML = coverHTML(p.cover) +
+      '<div class="cover-user">'+
+        '<div class="cover-name">'+esc(p.name)+'</div>'+
+        '<div class="cover-avatar">'+avatarHTML(p.avatar,p.name,'')+'</div>'+
+      '</div>';
+    $('#feed').innerHTML = data.posts.map(postHTML).join('');
+  }
+  function postHTML(post){
+    const prof=data.profile;
+    const name=post.name||prof.name;
+    const ava=post.avatar||prof.avatar;
+    const imgs=post.images||[];
+    const imgGrid=imgs.length?'<div class="post-imgs '+gridClass(imgs.length)+'">'+imgs.map(s=>'<img src="'+s+'" class="feed-img">').join('')+'</div>':'';
+    const loc=post.location?'<div class="post-loc">'+esc(post.location)+'</div>':'';
+    return '<div class="post" data-id="'+post.id+'">'+
+      '<div class="post-avatar">'+avatarHTML(ava,name,'')+'</div>'+
+      '<div class="post-main">'+
+        '<div class="post-name">'+esc(name)+'</div>'+
+        '<div class="post-text">'+esc(post.text||'')+'</div>'+
+        imgGrid+
+        loc+
+        '<div class="post-meta">'+
+          '<span>'+esc(post.time||'')+'</span>'+
+          '<div class="more-btn"><i></i><i></i></div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="post-actions">'+
+        '<span onclick="editPost('+post.id+')">编辑</span>'+
+        '<span class="del" onclick="deletePost('+post.id+')">删除</span>'+
+      '</div>'+
+    '</div>';
+  }
+
+  // ---------- 弹窗 ----------
+  function openModal(id){ $('#'+id).classList.add('show'); document.body.style.overflow='hidden'; }
+  function closeModal(id){ $('#'+id).classList.remove('show'); document.body.style.overflow=''; }
+  document.querySelectorAll('[data-close]').forEach(el=>{
+    el.addEventListener('click',()=>closeModal(el.dataset.close));
+  });
+  document.querySelectorAll('.modal-mask').forEach(m=>{
+    m.addEventListener('click',e=>{ if(e.target===m) closeModal(m.id); });
+  });
+
+  // ---------- 资料编辑 ----------
+  window.openProfile=function(){
+    const p=data.profile;
+    $('#pfName').value=p.name;
+    pfAvatar=p.avatar; pfCover=p.cover;
+    renderPfAvatar(); renderPfCover();
+    openModal('profileModal');
+  };
+  window.saveProfile=function(){
+    data.profile.name=$('#pfName').value.trim()||'微信用户';
+    data.profile.avatar=pfAvatar;
+    data.profile.cover=pfCover;
+    saveData(); render();
+    closeModal('profileModal');
+  };
+  window.setPfAvatar=function(v){ pfAvatar=v; renderPfAvatar(); }
+  window.setPfCover=function(v){ pfCover=v; renderPfCover(); }
+  function renderPfAvatar(){ $('#pfAvatarPrev').innerHTML=avatarHTML(pfAvatar,$('#pfName').value||'我',''); }
+  function renderPfCover(){
+    const img=$('#pfCoverPrev');
+    if(pfCover){ img.src=pfCover; img.style.display='block'; }
+    else{ img.style.display='none'; }
+  }
+
+  // ---------- 朋友圈编辑 ----------
+  window.openPost=function(){ editingId=null; resetPostForm(); $('#postTitle').textContent='发朋友圈'; openModal('postModal'); };
+  window.editPost=function(id){
+    editingId=id; const post=data.posts.find(x=>x.id===id); if(!post) return;
+    $('#postTitle').textContent='编辑朋友圈';
+    $('#pName').value=post.name||'';
+    pAvatar=post.avatar||''; renderPAvatar();
+    $('#pText').value=post.text||'';
+    pImages=[...(post.images||[])]; renderPImgs();
+    $('#pLoc').value=post.location||'';
+    $('#pTime').value=post.time||'刚刚';
+    openModal('postModal');
+  };
+  window.deletePost=function(id){
+    if(!confirm('确定删除这条朋友圈？')) return;
+    data.posts=data.posts.filter(x=>x.id!==id);
+    saveData(); render();
+  };
+  window.savePost=function(){
+    const post={
+      name:$('#pName').value.trim(), avatar:pAvatar,
+      text:$('#pText').value, images:[...pImages],
+      location:$('#pLoc').value.trim(), time:$('#pTime').value.trim()||'刚刚'
+    };
+    if(editingId){
+      const idx=data.posts.findIndex(x=>x.id===editingId);
+      post.id=editingId; data.posts[idx]=post;
+    }else{
+      post.id=Date.now(); data.posts.unshift(post);
+    }
+    saveData(); render(); closeModal('postModal');
+  };
+  function resetPostForm(){
+    $('#pName').value=''; pAvatar=''; renderPAvatar();
+    $('#pText').value=''; pImages=[]; renderPImgs();
+    $('#pLoc').value=''; $('#pTime').value='刚刚';
+  }
+  window.setPAvatar=function(v){ pAvatar=v; renderPAvatar(); }
+  function renderPAvatar(){ $('#pAvatarPrev').innerHTML=avatarHTML(pAvatar,$('#pName').value||data.profile.name,''); }
+  function renderPImgs(){
+    $('#pImgsPrev').innerHTML=pImages.map((s,i)=>'<div class="img-chip"><img src="'+s+'"><div class="rm" onclick="removePImg('+i+')">×</div></div>').join('');
+  }
+  window.removePImg=function(i){ pImages.splice(i,1); renderPImgs(); }
+
+  // ---------- 文件上传 ----------
+  window.triggerFile=function(id){ $('#'+id).click(); }
+  $('#pfAvatarFile').addEventListener('change',async e=>{ const f=e.target.files[0]; if(f){ pfAvatar=await readFile(f); renderPfAvatar(); } e.target.value=''; });
+  $('#pfCoverFile').addEventListener('change',async e=>{ const f=e.target.files[0]; if(f){ pfCover=await readFile(f); renderPfCover(); } e.target.value=''; });
+  $('#pAvatarFile').addEventListener('change',async e=>{ const f=e.target.files[0]; if(f){ pAvatar=await readFile(f); renderPAvatar(); } e.target.value=''; });
+  $('#pImgFile').addEventListener('change',async e=>{
+    const files=[...e.target.files].slice(0,9-pImages.length);
+    for(const f of files){ if(pImages.length>=9) break; pImages.push(await readFile(f)); }
+    renderPImgs(); e.target.value='';
+  });
+
+  // ---------- 截图 ----------
+  window.toggleShot=function(){
+    document.body.classList.toggle('shot');
+    const isShot=document.body.classList.contains('shot');
+    $('#shotBtn').textContent=isShot?'🖼 退出截图模式':'📷 截图模式';
+  };
+  window.downloadShot=async function(){
+    document.body.classList.add('shot');
+    const btn=$('#downloadBtn'); btn.disabled=true; btn.textContent='生成中…';
+    try{
+      if(!window.html2canvas){
+        await new Promise((res,rej)=>{
+          const s=document.createElement('script');
+          s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+          s.onload=res; s.onerror=rej; document.head.appendChild(s);
+        });
+      }
+      await new Promise(r=>setTimeout(r,120));
+      const canvas=await html2canvas($('#win'),{backgroundColor:'#ffffff',scale:2,useCORS:true,logging:false});
+      const a=document.createElement('a'); a.download='朋友圈截图_'+Date.now()+'.png'; a.href=canvas.toDataURL('image/png'); a.click();
+    }catch(e){
+      alert('下载截图失败，请用「截图模式」后手动截图（Win+Shift+S）');
+    }
+    document.body.classList.remove('shot');
+    btn.disabled=false; btn.textContent='⬇️ 下载截图'; $('#shotBtn').textContent='📷 截图模式';
+  };
+  window.resetData=function(){
+    if(!confirm('确定恢复示例数据？当前编辑的内容会丢失。')) return;
+    localStorage.removeItem(KEY); location.reload();
+  };
+
+  // ---------- 图片预览 ----------
+  $('#feed').addEventListener('click',e=>{
+    if(e.target.classList.contains('feed-img')){ $('#lbImg').src=e.target.src; $('#lightbox').classList.add('show'); }
+  });
+  window.closeLightbox=function(){ $('#lightbox').classList.remove('show'); }
+
+  // ---------- 快捷键 ----------
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){
+      if($('#lightbox').classList.contains('show')){ closeLightbox(); return; }
+      const open=document.querySelector('.modal-mask.show');
+      if(open){ closeModal(open.id); return; }
+      if(document.body.classList.contains('shot')){ toggleShot(); }
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

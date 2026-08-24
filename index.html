@@ -74,9 +74,13 @@ body::before {
 /* Tool cards */
 .tools-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 24px;
   margin-bottom: 40px;
+}
+
+@media (max-width: 900px) {
+  .tools-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 640px) {
@@ -186,6 +190,12 @@ body::before {
   --icon-bg: rgba(56, 189, 248, 0.1);
 }
 
+.card-wechat {
+  --accent: #07c160;
+  --glow: rgba(7, 193, 96, 0.15);
+  --icon-bg: rgba(7, 193, 96, 0.1);
+}
+
 /* Footer */
 .footer {
   color: #475569;
@@ -234,6 +244,20 @@ body::before {
         <span class="tag">多身份</span>
         <span class="tag">数据编辑</span>
         <span class="tag">图片导出</span>
+      </div>
+      <span class="arrow">→</span>
+    </a>
+
+    <!-- WeChat Moments Tool -->
+    <a class="tool-card card-wechat" href="wechat-moments.html">
+      <div class="card-icon">💬</div>
+      <h2>微信朋友圈模拟器</h2>
+      <p class="desc">模拟微信朋友圈界面，自定义头像、封面、昵称，发布图文动态，支持截图导出。适合朋友圈营销内容展示。</p>
+      <div class="tags">
+        <span class="tag">朋友圈模拟</span>
+        <span class="tag">图文发布</span>
+        <span class="tag">封面定制</span>
+        <span class="tag">截图导出</span>
       </div>
       <span class="arrow">→</span>
     </a>
